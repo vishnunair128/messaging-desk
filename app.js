@@ -1,5 +1,6 @@
 import { estimateSms } from './logic.mjs';
-import { activeQuestions, audits, runAudit } from './audit.mjs';
+import { auditFields, audits, deliveryReview, escalationNeeds, rejectionReview } from './audit.mjs?v=3';
+import { feedbackDraft, lookupErrors } from './desk.mjs?v=3';
 
 const byId = id => document.getElementById(id);
 const write = (id, value) => { byId(id).textContent = value; };
@@ -60,33 +61,22 @@ function renderDecision(result, [title, body, tone = 'hold']) {
   result.replaceChildren(heading, body);
 }
 
-const errors = [
-  ['21610', 'Recipient opted out', 'Check the contact’s opt-out and SMS DND status. Respect the opt-out and follow the applicable re-opt-in process.'],
-  ['30003', 'Unreachable destination', 'Confirm the destination is active and can receive SMS. Check whether the issue is isolated.'],
-  ['30004', 'Message blocked', 'Check for recipient blocks, opt-outs, and account messaging restrictions.'],
-  ['30005', 'Unknown destination', 'Confirm the number with the contact and check whether it is active.'],
-  ['30006', 'Landline or unreachable carrier', 'Confirm the destination can receive SMS and check line type when available.'],
-  ['30007', 'Message filtered', 'Review sender registration, consent, and the actual message. Open the 30007 review for a guided investigation.', '#filtering'],
-  ['30008', 'Unknown delivery error', 'Gather recent failed examples and check whether the failures share a destination or carrier. Escalate if the pattern persists.'],
-  ['30023', 'Daily message cap reached', 'Review the brand’s sending volume and the carrier-specific cap.'],
-  ['30032', 'Toll-free verification required', 'Check the sending number’s verification status and wait for Verified (Approved).', '#toll-free'],
-  ['30033', 'A2P campaign suspended', 'Check Trust Center and contact HighLevel Support for the recovery steps.', '#a2p'],
-  ['30034', 'Sender not registered for A2P', 'Check campaign approval, sender association, and carrier registration.', '#a2p'],
-  ['30037', 'Outbound messaging disabled', 'Contact HighLevel Support to review the account-level restriction.'],
-];
-
 function updateErrors() {
-  const query = byId('error-search').value.toLowerCase().trim();
-  const codes = new Set(query.match(/\b\d{5}\b/g) || []);
-  const matches = errors.filter(error => codes.size ? codes.has(error[0]) : error.slice(0, 3).join(' ').toLowerCase().includes(query));
-  const items = matches.map(([code, title, summary, tool]) => {
+  const query = byId('error-search').value.trim();
+  if (!query) {
+    byId('error-results').textContent = 'Paste an error, enter a code, or try one of the examples.';
+    return;
+  }
+  const items = lookupErrors(query).map(([code, title, summary, example, tool]) => {
     const item = document.createElement('article');
     item.className = 'error-item';
     const heading = document.createElement('h2');
     heading.textContent = code + ' · ' + title;
     const description = document.createElement('p');
     description.textContent = summary;
-    item.append(heading, description);
+    const scenario = element('p', 'Example · ' + example);
+    scenario.className = 'note';
+    item.append(heading, description, scenario);
     if (tool) {
       const link = document.createElement('a');
       link.href = tool;
@@ -119,6 +109,14 @@ for (const button of document.querySelectorAll('[data-example]')) {
   });
 }
 byId('error-search').addEventListener('input', updateErrors);
+for (const button of document.querySelectorAll('[data-error-example]')) {
+  button.addEventListener('click', () => {
+    byId('error-search').value = button.dataset.errorExample;
+    updateErrors();
+    byId('error-search').focus();
+  });
+}
+initializeFeedback();
 for (const form of document.querySelectorAll('.audit-form')) initializeAudit(form);
 
 window.addEventListener('hashchange', () => showView(true));
@@ -176,154 +174,169 @@ function createQuestion(auditId, question, values) {
   return row;
 }
 
-function summarizeAudit(id, mode, config, findings) {
-  const passed = findings.filter(finding => finding.state === 'pass').length;
-  const needsReview = findings.filter(finding => finding.state === 'review').length;
-  const missing = findings.length - passed - needsReview;
-  const title = needsReview ? 'Needs attention' : missing ? 'More details needed' :
-    id === 'filtering' ? 'Ready to escalate if filtering persists' :
-    mode === 'prep' ? 'Submission review complete' : 'Sender checks complete';
-  const next = needsReview || missing ? 'Review the items marked below, then check your answers again.' :
-    id === 'filtering' ? 'Share the recent examples with HighLevel Support if filtering continues.' :
-    mode === 'prep' ? 'Submit through HighLevel when ready. HighLevel and its partners determine approval.' :
-    'Your answers confirm the listed checks for this sender and use case. Delivery can still be affected by carrier and account conditions.';
-  const counts = passed + ' passed · ' + needsReview + ' to review · ' + missing + ' unanswered';
-  const stateLabels = { review: 'Review', missing: 'Missing', pass: 'Passed' };
-  const sorted = ['review', 'missing', 'pass'].flatMap(state => findings.filter(finding => finding.state === state));
-  const summary = [
-    config.title + (config.modes[mode].label ? ' — ' + config.modes[mode].label : ''),
-    title + ' (' + counts + ')',
-    'Based on the answers provided and local format checks.',
-    '',
-    ...sorted.map(item => stateLabels[item.state] + ' — ' + item.label + ' — ' + item.detail),
-  ];
-  if (id === 'filtering') {
-    summary.push('', 'Add these details in your authorized support channel:', 'Sub-account / location ID:', 'Sending number:', 'Affected conversation links or failed message IDs:', 'Timestamps and time zones:');
-  }
-  return { title, next, counts, stateLabels, sorted, summary: summary.join('\n'), passed: !needsReview && !missing };
+function initializeFeedback() {
+  const form = byId('feedback-form');
+  const link = byId('feedback-link');
+  const status = byId('feedback-status');
+  form.addEventListener('input', () => {
+    link.hidden = true;
+    status.hidden = true;
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const draft = feedbackDraft(byId('feedback-type').value, byId('feedback-summary').value, byId('feedback-detail').value);
+    status.hidden = false;
+    status.textContent = draft.error || 'Draft ready. Open GitHub to review and submit it.';
+    link.hidden = Boolean(draft.error);
+    if (draft.url) {
+      link.href = draft.url;
+      link.focus();
+    }
+  });
 }
+
+const stateLabels = { reported: 'Reviewer code', review: 'Review', missing: 'Missing', note: 'Possible lead' };
 
 function initializeAudit(form) {
   const id = form.dataset.audit;
   const config = audits[id];
+  const isDelivery = id === 'filtering';
   const resultPanel = form.nextElementSibling;
   const decision = resultPanel.querySelector('[data-result]');
   const findings = resultPanel.querySelector('[data-findings]');
+  const next = resultPanel.querySelector('[data-next]');
+  const escalation = resultPanel.querySelector('[data-escalation]');
   const copy = resultPanel.querySelector('[data-copy]');
   const copyStatus = resultPanel.querySelector('[data-copy-status]');
   const summary = resultPanel.querySelector('[data-summary]');
-  const questions = element('div');
-  questions.className = 'stack audit-questions';
-  const valuesByMode = {};
-  const purposes = Object.keys(config.modes);
-  let mode = purposes.includes('live') ? 'live' : purposes[0];
-  form.append(element('h2', id === 'filtering' ? 'Investigation details' : 'What are you checking?'));
-  if (purposes.length > 1) {
-    const label = element('label', 'Review type');
-    const select = element('select');
-    selectOptions(select, Object.fromEntries(purposes.map(purpose => [purpose, config.modes[purpose].label])));
-    select.value = mode;
-    label.append(select);
-    form.append(label);
-    select.addEventListener('change', () => {
-      mode = select.value;
-      mountQuestions();
-      clearResult();
-    });
-  }
-  const hint = element('p', config.statusHint);
+  const values = Object.create(null);
+  let stage = 1;
+
+  const title = element('h2', isDelivery ? 'Step 1 · Check a failed message' : 'What did you submit?');
+  const hint = element('p', config.hint);
   hint.className = 'note';
-  hint.id = id + '-status-hint';
-  const submit = element('button', 'Check answers');
+  const groups = config.groups.map(([title, fields]) => {
+    const group = element('fieldset');
+    group.className = 'audit-group';
+    group.append(element('legend', title), ...fields.map(question => createQuestion(id, question, values)));
+    return group;
+  });
+  const submit = element('button', isDelivery ? 'Check message example' : 'Diagnose rejection');
   submit.className = 'primary';
   submit.type = 'submit';
-  form.append(hint, questions, submit);
+  form.append(title, hint, ...groups, submit);
 
-  function showActiveQuestions() {
-    const values = valuesByMode[mode];
-    const active = new Set(activeQuestions(config, mode, values).map(question => question.id));
-    for (const row of questions.querySelectorAll('[data-question]')) {
-      row.hidden = !active.has(row.dataset.question);
-    }
-    hint.hidden = mode === 'prep';
+  if (isDelivery) {
+    const list = element('ul');
+    for (const need of escalationNeeds) list.append(element('li', need));
+    escalation.append(element('h2', 'What to send to HighLevel Support'), list);
+    next.addEventListener('click', () => {
+      stage = 2;
+      title.textContent = 'Step 2 · Cross-check the registration';
+      hint.textContent = 'Use the registration for the same sender you entered in Step 1.';
+      submit.textContent = 'Check registration details';
+      showQuestions();
+      clearResult();
+      title.tabIndex = -1;
+      title.focus();
+    });
+    const back = element('button', 'Back to message example');
+    back.className = 'text-button audit-back';
+    back.type = 'button';
+    back.hidden = true;
+    form.insertBefore(back, submit);
+    back.addEventListener('click', () => {
+      stage = 1;
+      title.textContent = 'Step 1 · Check a failed message';
+      hint.textContent = config.hint;
+      submit.textContent = 'Check message example';
+      showQuestions();
+      clearResult();
+      title.focus();
+    });
   }
 
-  function mountQuestions() {
-    const values = valuesByMode[mode] ??= {};
-    const groups = config.modes[mode].groups.map(([title, fields]) => {
-      const group = element('fieldset');
-      group.className = 'audit-group';
-      group.append(element('legend', title), ...fields.map(question => createQuestion(id, question, values)));
-      return group;
+  function showQuestions() {
+    groups.forEach((group, index) => {
+      group.hidden = isDelivery && index !== stage - 1;
+      const active = new Set(auditFields(id, index, values).map(question => question.id));
+      for (const row of group.querySelectorAll('[data-question]')) row.hidden = !active.has(row.dataset.question);
     });
-    questions.replaceChildren(...groups);
-    showActiveQuestions();
+    if (isDelivery) form.querySelector('.audit-back').hidden = stage === 1;
   }
 
   function clearResult() {
     delete decision.dataset.tone;
-    decision.textContent = 'Complete the questions and select Check answers.';
+    decision.textContent = isDelivery ? 'Complete this step and run the check.' : 'Add the rejection details and select Diagnose rejection.';
     findings.hidden = true;
     copy.hidden = true;
     copyStatus.hidden = true;
     summary.hidden = true;
     summary.value = '';
+    if (isDelivery) {
+      next.hidden = true;
+      escalation.hidden = true;
+    }
   }
 
-  questions.addEventListener('input', event => {
-    valuesByMode[mode][event.target.name] = event.target.value;
-    if (['route', 'issue'].includes(event.target.name)) showActiveQuestions();
-    if (!findings.hidden) clearResult();
+  form.addEventListener('input', event => {
+    const key = event.target.name;
+    if (!key) return;
+    if (isDelivery && key === 'route' && values.route !== event.target.value) {
+      for (const control of groups[1].querySelectorAll('[name]')) {
+        delete values[control.name];
+        control.value = '';
+      }
+    }
+    values[key] = event.target.value;
+    if (key === 'route' || key === 'method') showQuestions();
+    if (!copy.hidden) clearResult();
   });
 
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const values = valuesByMode[mode];
-    const outcome = summarizeAudit(id, mode, config, runAudit(id, mode, values));
-    renderDecision(decision, [outcome.title, outcome.counts + '. ' + outcome.next, outcome.passed ? 'good' : 'hold']);
-    findings.replaceChildren(...outcome.sorted.map(finding => {
+    const outcome = isDelivery ? deliveryReview(stage, values) : rejectionReview(id, values);
+    const ordered = ['reported', 'review', 'missing', 'note'].flatMap(state => outcome.findings.filter(finding => finding.state === state));
+    renderDecision(decision, [outcome.title, outcome.next, ordered.length ? 'hold' : 'good']);
+    findings.replaceChildren(...ordered.map(finding => {
       const row = element('li');
-      const state = element('span', outcome.stateLabels[finding.state]);
+      const state = element('span', stateLabels[finding.state]);
       state.className = 'finding-state';
       row.dataset.state = finding.state;
       row.append(state, element('strong', finding.label), element('p', finding.detail));
-      const reviewLinks = {
-        'Reported error 30007': ['#filtering', 'Open 30007 review'],
-        'Reported error 30032': ['#toll-free', 'Open toll-free review'],
-      };
-      if (reviewLinks[finding.label]) {
-        const [target, caption] = reviewLinks[finding.label];
-        const link = element('a', caption);
-        link.href = target;
-        link.className = 'source';
-        row.append(link);
-      }
       return row;
     }));
-    findings.hidden = false;
+    findings.hidden = !ordered.length;
+    if (isDelivery) {
+      next.hidden = !outcome.advance;
+      escalation.hidden = !outcome.escalate;
+    }
     copy.hidden = false;
     copyStatus.hidden = true;
     summary.hidden = true;
-    summary.value = outcome.summary;
+    summary.value = [
+      config.title, outcome.title, outcome.next,
+      ...ordered.map(finding => stateLabels[finding.state] + ' — ' + finding.label + ' — ' + finding.detail),
+      ...(outcome.escalate ? ['', 'Add in your authorized support channel:', ...escalationNeeds.map(need => '• ' + need + ':')] : []),
+    ].join('\n');
     decision.tabIndex = -1;
     decision.focus();
   });
 
   copy.addEventListener('click', async () => {
-    let text;
     try {
       await navigator.clipboard.writeText(summary.value);
       summary.hidden = true;
-      text = 'Review summary copied.';
+      copyStatus.textContent = 'Review summary copied.';
     } catch {
       summary.hidden = false;
       summary.focus();
       summary.select();
-      text = 'Select and copy the summary below.';
+      copyStatus.textContent = 'Select and copy the summary below.';
     }
-    copyStatus.textContent = text;
     copyStatus.hidden = false;
   });
 
-  mountQuestions();
+  showQuestions();
+  clearResult();
 }

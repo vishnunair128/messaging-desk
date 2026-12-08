@@ -1,203 +1,281 @@
-import { a2pStep, tollSteps } from './logic.mjs';
+const field = (id, label, hint, type = 'text', extra = {}) => ({ id, label, hint, type, ...extra });
+const select = (id, label, hint, options, extra = {}) => field(id, label, hint, 'select', { options, ...extra });
+const yesNo = { yes: 'Yes', no: 'No', unknown: 'Not sure' };
+const methods = { web: 'Website form', widget: 'HighLevel chat widget', keyword: 'Keyword or QR code', verbal: 'Verbal consent', paper: 'Paper form', other: 'Another method' };
+const routes = { a2p: 'US local 10-digit (A2P)', toll: 'US or Canadian toll-free', other: 'Short code, international, or other', unknown: 'Unknown' };
+const kinds = { mobile: 'Mobile', landline: 'Landline', voip: 'VoIP', toll: 'Toll-free', unknown: 'Unknown' };
+const campaignStatuses = { approved: 'Approved', pending: 'Pending', rejected: 'Rejected', suspended: 'Suspended', missing: 'No campaign', unknown: 'Unavailable' };
+const tollStatuses = { approved: 'Verified (Approved)', pending: 'Pending', rejected: 'Rejected', missing: 'Restricted / unverified', unknown: 'Unavailable' };
+const isWeb = values => ['web', 'widget'].includes(values.method);
 
-const options = (...items) => Object.fromEntries(items);
-const yesNo = options(['yes', 'Yes, confirmed'], ['no', 'No']);
-const optionalYesNo = options(...Object.entries(yesNo), ['na', 'Not applicable']);
-const reviewQuestion = (id, label, hint, next, allowNA = false) => ({
-  id, label, hint, next, options: allowNA ? optionalYesNo : yesNo, expected: allowNA ? ['yes', 'na'] : ['yes'],
-});
-const field = (id, label, hint, type = 'text') => ({ id, label, hint, type });
-
-const brandOptions = options(['approved', 'Approved'], ['pending', 'Pending review'], ['rejected', 'Rejected'], ['missing', 'No registration']);
-const campaignOptions = options(['approved', 'Approved'], ['pending', 'Pending review'], ['rejected', 'Rejected'], ['suspended', 'Suspended'], ['missing', 'No campaign']);
-const numberOptions = options(['verified', 'A2P Verified'], ['progress', 'A2P In Progress'], ['rejected', 'A2P Rejected'], ['untagged', 'No A2P tag']);
-const tollOptions = options(['approved', 'Verified (Approved)'], ['pending', 'Pending Verification'], ['restricted', 'Restricted (Unverified)'], ['rejected', 'Rejected']);
-const consentMethods = options(['web', 'Website or chat widget'], ['paper', 'Paper form'], ['verbal', 'Verbal consent'], ['keyword', 'SMS keyword or QR code'], ['other', 'Other documented method']);
-const routes = options(['a2p', 'US local number (A2P 10DLC)'], ['toll-free', 'US or Canadian toll-free'], ['other', 'Another sender route']);
-const scopeOptions = options(['single', 'One recipient'], ['carrier', 'Several recipients on one carrier'], ['multiple', 'Several carriers or routes'], ['unknown', 'Scope still unknown']);
-
-const identity = reviewQuestion('identity', 'Do the business name and submitted details match?', 'Compare the registered legal entity or documented DBA across the submission, public site, consent flow, and sample messages.', 'Align the business details and document any DBA in the submission.');
-const useCase = reviewQuestion('use-case', 'Do the sample messages match the stated use case?', 'Compare the stated purpose with the samples, intended recipients, and message types they agree to receive.', 'Update the use case or samples so they describe the same program.');
-const consentEvidence = reviewQuestion('consent-evidence', 'Can a reviewer see how a recipient opts in?', 'Check the exact form, widget, paper form, script, keyword instructions, or other evidence that the reviewer will receive.', 'Provide public or reviewable proof showing how recipients affirmatively consent.');
-const disclosures = reviewQuestion('disclosures', 'Did you review the SMS consent disclosure?', 'Check sender identity, what the user agrees to receive, message frequency, rates, opt-out and help instructions as applicable to the route.', 'Bring the opt-in disclosure into line with the current HighLevel guide for this route.');
-const policy = reviewQuestion('policy', 'Can a reviewer access the applicable Privacy Policy and Terms?', 'For a web flow, open the links without signing in. Check that the pages identify the correct business and explain relevant SMS terms and data handling.', 'Provide accessible policy and terms links and review the SMS-specific language.');
-const sampleOptOut = reviewQuestion('sample-optout', 'Do the samples identify the sender and include opt-out instructions where required?', 'Review the actual sample text the reviewer will see. HighLevel can append sender or opt-out language to some messages.', 'Correct the sender identification and opt-out instructions in the applicable samples.');
-const actualSender = reviewQuestion('actual-sender', 'Did you check the exact number in the correct sub-account?', 'Check the sender used by the workflow or conversation, including any fallback or reassigned sender.', 'Confirm that the exact sending number belongs to the intended sub-account.');
-const businessName = field('business', 'Business or sender name', 'Enter the public sender name or DBA recipients see.');
-const website = field('website', 'Public business or program website', 'Enter the URL a reviewer should see. The tool checks URL format. Open it yourself to verify access.', 'url');
-const use = field('purpose', 'Messaging use case and audience', 'Describe what you send and who receives it, such as appointment reminders for patients who opted in.');
-const sampleDetails = [
-  businessName, website, use,
-  { id: 'method', label: 'How do recipients opt in?', options: consentMethods, hint: 'Choose the method documented in the submission.' },
-  { ...field('sample', 'One sample SMS', 'Paste the exact sample, including sender and opt-out wording where applicable. Use placeholders for customer details.', 'textarea'), messageReview: true },
+const rejected = field('reason', 'Exact rejection code and reviewer notes', 'Copy all the reasons and required fixes from HighLevel. If none are visible, enter “No reason shown”.', 'textarea');
+const identity = field('brand', 'Legal business name on the application', 'Use the exact business name shown on the registration.');
+const dba = field('dba', 'Public sender name or DBA (optional)', 'Enter the name recipients see if it differs from the legal name.', 'text', { optional: true });
+const website = field('website', 'Website submitted for review', 'Paste the exact URL from the application.', 'url');
+const liveWebsite = select('webPublic', 'Can you open that website in a private window?', 'The site should open without an account or password and show the business and its services.', yesNo);
+const brandMatches = select('brandMatches', 'Do the website, application, and opt-in identify the same business?', 'If they use different names, check that the DBA relationship is clear.', yesNo);
+const useCase = field('use', 'Selected use case and submitted description', 'Include who sends messages, who receives them, and what they receive.', 'textarea');
+const sample = field('sample', 'Submitted sample messages', 'Paste the samples exactly as submitted, one per line. Replace any customer details with placeholders.', 'textarea');
+const consent = [
+  select('method', 'How do recipients opt in?', 'Choose the primary method shown in the filing. Describe any additional methods below.', methods),
+  field('flow', 'Submitted opt-in flow', 'Explain how someone reaches the point of consent, what they do to agree, and when they get a message.', 'textarea'),
+  field('proof', 'Public opt-in form or hosted proof URL', 'For offline or gated flows, link to reviewable evidence such as a form or script. Use an example without customer information.', 'url'),
+  select('proofPublic', 'Can you open the opt-in evidence without signing in?', 'Test the exact link submitted, preferably in a private window.', yesNo),
+  field('consent', 'Exact wording shown or read at opt-in', 'Paste the message or script used to ask for agreement to receive SMS.', 'textarea'),
+  select('checkbox', 'Can users decline SMS on the web form?', 'Check whether the SMS choice starts unchecked, is optional, and is separate from other agreements.', { yes: 'Yes. Separate, optional, and unchecked', no: 'No. Required, prechecked, or bundled', unknown: 'Not sure' }, { condition: isWeb }),
+  field('privacy', 'Privacy Policy URL', 'Use the direct page or document reviewers can open.', 'url'),
+  field('terms', 'SMS Terms or Terms & Conditions URL', 'Use the direct page or document reviewers can open.', 'url'),
+  select('policyPublic', 'Can the reviewer open the policy and terms?', 'Check access without login and confirm the pages describe this business and its SMS program.', yesNo),
 ];
-const a2pIssue = [
-  { id: 'issue', label: 'What prompted this review?', options: options(
-    ['none', 'Routine check, no known issue'], ['rejection', 'Brand or campaign rejection'],
-    ['delivery', 'SMS delivery error'], ['activation', 'Number linking or activation issue'],
-  ) },
-  { ...field('reported-error', 'Exact error or rejection shown in HighLevel', 'Paste the code and wording exactly as shown. Remove customer details.', 'textarea'), condition: values => Boolean(values.issue && values.issue !== 'none') },
-  { ...field('issue-detail', 'When and where did the issue happen?', 'Include the time and time zone, plus the affected workflow or conversation. Leave out contact details.', 'textarea'), condition: values => Boolean(values.issue && values.issue !== 'none') },
-];
-const prepQuestions = [identity, useCase, consentEvidence, disclosures, policy, sampleOptOut];
-
-const a2pStatus = [
-  { id: 'brand', label: 'Brand status in Trust Center', options: brandOptions, expected: ['approved'] },
-  { id: 'campaign', label: 'Campaign status in Trust Center', options: campaignOptions, expected: ['approved'] },
-  { id: 'sender', label: 'Tag on the exact sending number', options: numberOptions, expected: ['verified'] },
-];
-const tollStatus = { id: 'status', label: 'Verification label under the number in HighLevel', options: tollOptions, expected: ['approved'] };
-const registeredUse = reviewQuestion('registered-use', 'Does the intended use match this registration?', 'Check that the message purpose and audience match the use case covered by the approval.', 'Compare the intended use with the approved registration and resolve any mismatch.');
-const currentConsent = reviewQuestion('current-consent', 'Can you verify recipient consent for this use?', 'Confirm opt-in for the message type and screen recipients for opt-outs and SMS DND before sending.', 'Verify consent and honor opt-outs or SMS DND before sending.');
-const observedNumber = (route) => ({
-  ...field('number', 'Exact sending number', route === 'a2p' ? 'Enter the US 10-digit local number from HighLevel.' : 'Enter the US or Canadian toll-free number, with or without +1.', 'tel'),
-  route,
-});
+const sender = field('from', 'From number', 'Enter the exact number used for the failed send, including country code for international senders.', 'tel');
+const destination = field('to', 'To number', 'Enter the number shown on the failed send. It stays in this browser and is omitted from copied summaries.', 'tel');
+const failedMessage = field('message', 'Example of the failed SMS', 'Paste the full message as sent, including resolved fields, links, and any appended footer. Replace customer details with placeholders.', 'textarea');
+const registeredUse = field('registeredUse', 'Approved use case and audience', 'Paste or summarize the registration description. Include the message types and audiences it covers.', 'textarea');
+const registeredFlow = field('registeredFlow', 'Registered opt-in method and disclosure', 'Paste or describe the approval’s consent flow and what recipients agreed to receive.', 'textarea');
+const routeIs = route => values => values.route === route;
 
 export const audits = {
   a2p: {
-    title: 'A2P 10DLC review',
-    statusHint: 'In the sub-account, open Settings → Phone System → Trust Center for the brand and campaign. Check the exact sender in Phone Numbers.',
-    modes: {
-      prep: { label: 'Review a submission before filing', groups: [['Submission details', sampleDetails], ['Evidence to verify', [...prepQuestions, reviewQuestion('brand-match', 'Did you verify the brand type and business information?', 'Check the selected brand type and that registration details match the business records for that type.', 'Correct the brand type or business information before filing.')]]] },
-      live: { label: 'Check an existing sender', groups: [['Business and messaging', [businessName, website, use]], ['Sending number', [observedNumber('a2p'), ...a2pStatus]], ['Errors and rejections', a2pIssue], ['Before sending', [actualSender, reviewQuestion('campaign-link', 'Is the number linked to the intended approved campaign?', 'Check the association in Phone Numbers. If using a Sole Proprietor registration, verify its one-number limit.', 'Link the number to the correct approved campaign and verify any Sole Proprietor limit.'), registeredUse, currentConsent]]] },
-    },
+    title: 'A2P campaign rejection',
+    hint: 'In HighLevel, open Trust Center → Brand & Campaigns → Campaigns. Copy the rejected campaign’s details and View required fixes.',
+    groups: [
+      ['Rejection and business', [rejected, identity, dba, website, liveWebsite, brandMatches]],
+      ['Campaign submission', [useCase, sample]],
+      ['Consent and policy evidence', consent],
+    ],
   },
   'toll-free': {
-    title: 'Toll-free verification review',
-    statusHint: 'In the sub-account, open Settings → Phone System → Manage Numbers and check the label beneath the exact sender.',
-    modes: {
-      prep: { label: 'Review a submission before filing', groups: [['Submission details', [observedNumber('toll-free'), ...sampleDetails]], ['Evidence to verify', [...prepQuestions, reviewQuestion('opt-in-proof', 'Is the opt-in proof for this toll-free program?', 'Check that the evidence is legible, shows the actual consent action, and matches the business and use case being submitted.', 'Replace generic, inaccessible, or mismatched proof with evidence for this program.')]]] },
-      live: { label: 'Check an existing sender', groups: [['Sending number', [observedNumber('toll-free'), tollStatus]], ['Before sending', [actualSender, registeredUse, currentConsent]]] },
-    },
+    title: 'Toll-free verification rejection',
+    hint: 'Open Phone System → Manage Numbers and use the rejected verification details for that exact sender.',
+    groups: [
+      ['Rejection and business', [rejected, field('number', 'Rejected toll-free number', 'Enter the number shown on the verification request.', 'tel'), identity, dba, website, liveWebsite, brandMatches]],
+      ['Verification submission', [useCase, sample]],
+      ['Consent and policy evidence', consent],
+    ],
   },
   filtering: {
-    title: '30007 delivery review',
-    statusHint: 'Open the failed message in HighLevel Conversations and use the exact status and error shown there.',
-    modes: {
-      incident: { groups: [
-        ['Failure details', [
-          { ...field('error', 'Error shown on the failed message', 'Paste the code or the displayed error containing the code. This review expects 30007.'), type: 'error' },
-          { id: 'route', label: 'Sending route', options: routes },
-          { ...field('number', 'Exact sending number', 'Use the sender shown for the failed message. US local and toll-free formats are checked.' , 'tel'), condition: values => ['a2p', 'toll-free'].includes(values.route) },
-          { id: 'scope', label: 'What is affected?', options: scopeOptions, expected: ['single', 'carrier', 'multiple'], next: 'Compare recent failures to determine whether they affect one recipient, one carrier, or several routes.' },
-          { ...field('examples', 'Recent distinct contact examples', 'Use the number of examples with error 30007 from the past seven days. HighLevel asks for at least three when escalating persistent filtering.'), type: 'count' },
-          reviewQuestion('recorded', 'Did you record message IDs or contact conversation links and timestamps?', 'Keep identifying details in your authorized support channel. The copied summary leaves space for them.', 'Collect the conversation links or message IDs and timestamps with time zones.'),
-        ]],
-        ['Registration and consent', [
-          actualSender,
-          { ...a2pStatus[1], condition: values => values.route === 'a2p' },
-          { ...a2pStatus[2], condition: values => values.route === 'a2p' },
-          { ...tollStatus, condition: values => values.route === 'toll-free' },
-          { ...reviewQuestion('verified', 'Did you verify any registration this route requires?', 'Use the provider’s account or official guidance for this exact sender.', 'Resolve applicable sender registration before retrying.', true), condition: values => values.route === 'other' },
-          reviewQuestion('opted-in', 'Can you verify consent for this message type?', 'Check the recipient’s affirmative opt-in and the scope of the consent.', 'Verify consent for the actual use case before retrying.'),
-          reviewQuestion('dnd', 'Did the recipient have permission to receive SMS?', 'Check that the recipient had neither opted out nor been marked SMS DND. Never override an opt-out to retest.', 'Honor the opt-out or DND and follow your approved re-opt-in process where appropriate.'),
-        ]],
-        ['Actual message', [
-          field('business', 'Recognizable sender name', 'Enter the sender name recipients should recognize in the actual message.'),
-          { ...field('sample', 'Text of the failed SMS', 'Use the resolved text, including automatically added wording. Remove customer details before pasting.', 'textarea'), messageReview: true },
-          reviewQuestion('use-match', 'Did you verify the content against the approved use case and messaging policy?', 'Review the actual payload and destination. Check account restrictions or recent changes in sending behavior.', 'Review the exact content, use case, and messaging policy before retrying.'),
-          reviewQuestion('links', 'Did you review each destination link?', 'Confirm links resolve to the expected, relevant destination. If the message has no link, choose Not applicable.', 'Check branded URLs and their destinations using HighLevel’s link guidance.', true),
-          reviewQuestion('actual-optout', 'Did you confirm the applicable opt-out instruction?', 'Review the actual message and HighLevel’s sender identification and opt-out settings for this send.', 'Verify that the applicable message includes a clear opt-out instruction.'),
-        ]],
-      ] },
-    },
+    title: '30007 delivery investigation',
+    hint: 'Use the exact error and message from HighLevel Conversations. Start with one real example.',
+    groups: [
+      ['Failed message', [
+        field('code', 'Error from the failed message', 'For example, Error 30007: Message filtered.'),
+        failedMessage, sender,
+        select('route', 'From number type', 'Choose the actual sender type for this send.', routes),
+        destination, select('destinationKind', 'To number type', 'Use the actual line type if known.', kinds),
+        select('consented', 'Did the recipient opt in to this type of message?', 'Verify this against their consent record.', yesNo),
+        select('optedOut', 'Was the recipient opted out or marked SMS DND?', 'Check the contact history and SMS DND status.', yesNo),
+      ]],
+      ['Campaign or verification details', [
+        field('registeredBrand', 'Registered sender or business name', 'Use the public name shown in the registration.'),
+        field('registrationRef', 'Campaign or verification reference', 'Enter the campaign ID, verification ID, or the sender label you checked. Use “Unavailable” if the ID is hidden.'),
+        select('registration', 'A2P campaign state', 'Check the intended campaign in Trust Center.', campaignStatuses, { condition: routeIs('a2p') }),
+        select('attached', 'Does the exact sender show A2P Verified for that campaign?', 'Check the number’s status and campaign association in Phone Numbers.', yesNo, { condition: routeIs('a2p') }),
+        select('tollVerification', 'Toll-free verification state', 'Check the status displayed beneath the exact sender in Manage Numbers.', tollStatuses, { condition: routeIs('toll') }),
+        select('providerStatus', 'Is this sender approved for this use with its provider?', 'Check the routing provider and any required registration for this sender.', yesNo, { condition: values => !['a2p', 'toll'].includes(values.route) }),
+        registeredUse, registeredFlow,
+        select('matchesUse', 'Does the failed message match the approved use case and audience?', 'Compare the actual payload with the use case shown above.', yesNo),
+        select('matchesConsent', 'Does the recipient’s actual consent match the registered flow?', 'Compare the evidence for the actual recipient and type of message.', yesNo),
+      ]],
+    ],
   },
 };
 
-export function activeQuestions(config, mode, values) {
-  return config.modes[mode]?.groups.flatMap(([, questions]) =>
-    questions.filter(question => !question.condition || question.condition(values))) ?? [];
-}
-
-function phoneResult(value, route) {
-  const text = value.trim();
-  const digits = text.replace(/\D/g, '');
-  const national = digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;
-  const valid = /^\+?[\d\s().-]+$/.test(text) && (!text.startsWith('+') || (digits.length === 11 && digits.startsWith('1'))) && /^[2-9]\d{2}[2-9]\d{6}$/.test(national);
-  const isTollFree = /^(800|833|844|855|866|877|888)/.test(national);
-  if (!valid) return 'Enter a valid 10-digit North American number or include +1.';
-  if (route === 'toll-free' && !isTollFree) return 'The number does not match a North American toll-free prefix.';
-  if (route === 'a2p' && isTollFree) return 'This is a toll-free prefix. Use the toll-free review for this sender.';
-  return '';
-}
-
-function formatIssue(question, value, values) {
-  if (question.type === 'tel') return phoneResult(value, question.route || values.route);
-  if (question.type === 'error' && !/\b30007\b/.test(value)) return 'Use the error lookup for the code shown, then follow that code’s first check.';
-  if (question.type === 'count' && (!/^\d+$/.test(value) || Number(value) < 3)) return 'Collect at least three recent, distinct examples if the issue persists. Record the actual count if fewer are available.';
-  if (question.type === 'url') {
-    try {
-      const url = new URL(value);
-      if (['http:', 'https:'].includes(url.protocol) && url.hostname.includes('.') && !url.username && !url.password) return '';
-    } catch {}
-    return 'Enter an absolute public website URL beginning with https:// or http://.';
-  }
-  return '';
-}
-
-function nextFor(question, value) {
-  if (['brand', 'campaign', 'sender'].includes(question.id)) {
-    const selected = {
-      brand: [value, '', ''],
-      campaign: ['approved', value, ''],
-      sender: ['approved', 'approved', value],
-    }[question.id];
-    return a2pStep(...selected)[1];
-  }
-  if (question.id === 'status') return tollSteps[value][1];
-  return question.next;
-}
-
-function messageFindings(values) {
-  const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  const sender = normalize(values.business || '');
-  if (!sender || !values.sample) return [];
-  const message = ' ' + normalize(values.sample) + ' ';
-  const found = message.includes(' ' + sender + ' ');
-  return [
-    { label: 'Sender name in the pasted SMS', state: found ? 'pass' : 'review', detail: found ? 'The entered sender name appears in the pasted text.' : 'Check the sender’s visible name in the actual message and any automatically added text.' },
-  ];
-}
-
-const a2pErrorNextSteps = {
-  '30007': 'Use the 30007 review with the failed SMS, sender details, and consent evidence.',
-  '30032': 'This code points to toll-free verification. Check the actual sender and use the toll-free review.',
-  '30033': 'Check the campaign status in Trust Center and contact HighLevel Support about suspension.',
-  '30034': 'Verify the sender is linked to the correct approved campaign and shows A2P Verified.',
-  '30037': 'Contact HighLevel Support to review outbound messaging restrictions on the account.',
+const a2pCodes = {
+  '30886': ['Campaign description is unclear or mismatched', 'Describe the sender, recipients, purpose, and message types. Match the selected use case.'],
+  '30889': ['Embedded phone number mismatch', 'Check the embedded-number setting and include the number in the relevant sample if you will send it.'],
+  '30892': ['Sample links are insecure or shortened', 'Use full, direct HTTPS URLs for the actual business destinations shown in the samples.'],
+  '30893': ['Sample messages are incomplete or mismatched', 'Provide representative sample messages, identify the sender, and include opt-out wording in at least one.'],
+  '30896': ['Opt-in workflow or evidence is insufficient', 'List each consent method and provide a working form link or hosted evidence that shows exactly how recipients agree to SMS.'],
+  '30907': ['Website does not match the campaign or brand', 'Use the public website for this business, then align the brand name and campaign description with it.'],
+  '30908': ['Privacy Policy was missing or could not be found', 'Put a public Privacy Policy link in the message flow and make it reachable from the consent page.'],
+  '30914': ['Sole proprietor identity mismatch', 'Check the registered name against the submitted site, samples, and description.'],
+  '30915': ['Sole proprietor type does not match the business', 'Check whether the legal entity requires a standard brand registration.'],
+  '30918': ['DBA relationship is unclear', 'Document the exact DBA and align the public brand, legal name, and consent flow.'],
+  '30925': ['SMS checkbox is absent or preselected', 'Make SMS consent a separate, optional, unchecked choice.'],
+  '30931': ['The opt-in flow does not let the user decline SMS', 'Provide a clear way to decline SMS without accepting it as part of another action.'],
+  '30932': ['Privacy disclosure conflicts with SMS consent requirements', 'Review the policy’s actual handling of SMS opt-in data and correct any marketing-sharing conflict before resubmitting.'],
 };
+const tollCodes = {
+  '30440': ['Reviewer did not specify a clear cause', 'Check the other reviewer notes and ask HighLevel Support for the underlying rejection reason.'],
+  '30449': ['Sample-message URL issue', 'Check the branded destination, URL format, and consistency with the business and use case.'],
+  '30475': ['SMS consent is bundled with another agreement', 'Collect separate, affirmative SMS consent.'],
+  '30476': ['Opt-in proof was not provided', 'Provide reviewer-accessible evidence for the actual consent method and show the wording and consent action.'],
+  '30505': ['SMS consent is mandatory to obtain service', 'Make SMS consent optional in the relevant flow.'],
+  '30507': ['Consent does not match the use case', 'Align the permitted message types in the opt-in wording with the submitted description and samples.'],
+  '30508': ['Consent checkbox is preselected', 'Require the recipient to actively opt in with an unchecked option.'],
+  '30509': ['Opt-in URL was inaccessible', 'Test the exact evidence link in a private window and provide hosted proof when the original flow is gated.'],
+  '30510': ['Opt-in evidence is incomplete or illegible', 'Provide a complete, readable example showing the business, wording, and consent action.'],
+  '30511': ['No verbal consent script was supplied', 'Provide the actual script and show how the customer responds to opt in.'],
+  '30513': ['SMS opt-in wording is unclear', 'State explicitly which business will text the recipient and what messages they agree to receive.'],
+  '30543': ['Required opt-in link is missing', 'Provide the live link or the hosted evidence accepted for your consent method.'],
+  '30547': ['Opt-out instructions are missing at consent', 'Add a clear opt-out instruction at the point of consent.'],
+};
+const sharedCodes = {
+  '30497': ['The use case description is incomplete', 'Identify the business, recipients, message content, and why they receive each message type.'],
+  '30532': ['Personal messaging is unsupported by this registration', 'Review the actual use case and contact support if it was misclassified.'],
+  '30533': ['Person-to-person messaging is unsupported by this registration', 'Review the actual use case and contact support if it was misclassified.'],
+};
+const textReasons = [
+  [/privac|data sharing/, ['Privacy policy', 'Check that the direct policy link is public and that the policy accurately explains SMS data handling.']],
+  [/checkbox|check.?box|pre.?select|mandatory consent|bundled/, ['SMS choice on the opt-in form', 'Check for separate, optional, affirmative consent that starts unchecked.']],
+  [/opt.?in|consent|call to action|message flow/, ['Opt-in evidence or wording', 'Check the exact wording, consent action, and publicly accessible evidence.']],
+  [/website|domain|inaccessible|broken link/, ['Website or evidence access', 'Open the submitted links in a private window and check that the pages match the applicant.']],
+  [/sample|message example/, ['Submitted message samples', 'Compare the actual samples with the registered use case and check sender and opt-out language.']],
+  [/dba|legal name|sole proprietor|brand mismatch/, ['Business identification', 'Compare the registration, site, and opt-in for the same business and document any DBA.']],
+  [/use case|description/, ['Messaging use case', 'Compare the audience, message purpose, opt-in language, and sample messages.']],
+];
 
-function a2pErrorFinding(values) {
-  if (!values.issue || values.issue === 'none' || !values['reported-error']?.trim()) return [];
-  const codes = [...new Set(values['reported-error'].match(/\b\d{5}\b/g) || [])];
-  const known = codes.filter(code => a2pErrorNextSteps[code]);
-  if (known.length) return known.map(code => ({ label: 'Reported error ' + code, state: 'review', detail: a2pErrorNextSteps[code] }));
-  const guidance = {
-    rejection: 'Review the exact rejection reason in Trust Center and address it before resubmitting.',
-    delivery: 'Match the exact error to the error lookup or HighLevel’s error dictionary before retrying.',
-    activation: 'Check the campaign association and exact number tag in Phone Numbers. Escalate if activation remains unresolved.',
-  };
-  return [{ label: 'Reported issue', state: 'review', detail: guidance[values.issue] }];
+export function errorCodes(text) {
+  return [...new Set((text || '').match(/\b\d{5}\b/g) || [])];
 }
 
-export function runAudit(id, mode, values) {
-  const questions = activeQuestions(audits[id], mode, values);
-  const findings = questions.map(question => {
+export function auditFields(id, groupIndex, values) {
+  return audits[id].groups[groupIndex][1].filter(question => !question.condition || question.condition(values));
+}
+
+function validUrl(value) {
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && url.hostname.includes('.') && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+function parsePhone(value, allowShortCode = false) {
+  if (allowShortCode && /^\d{5,6}$/.test(value)) return { valid: true, nanp: false, toll: false, canonical: value };
+  const digits = value.replace(/\D/g, '');
+  const national = digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;
+  const nanp = /^[2-9]\d{2}[2-9]\d{6}$/.test(national) && (!value.startsWith('+') || (digits.length === 11 && digits.startsWith('1')));
+  const international = /^\+[1-9]\d{7,14}$/.test('+' + digits) && value.startsWith('+') && !digits.startsWith('1');
+  const valid = /^\+?[\d\s().-]+$/.test(value) && (nanp || international);
+  return { valid, nanp, toll: nanp && /^(800|833|844|855|866|877|888)/.test(national), canonical: nanp ? '1' + national : digits };
+}
+
+const item = (state, label, detail) => ({ state, label, detail });
+const normalize = value => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const containsPhrase = (text, phrase) => (' ' + normalize(text) + ' ').includes(' ' + normalize(phrase) + ' ');
+const optOut = /\b(stop|unsubscribe|opt[ -]?out)\b/i;
+
+function checkFields(questions, values) {
+  return questions.flatMap(question => {
     const value = (values[question.id] || '').trim();
-    const item = { label: question.label };
-    if (!value) return { ...item, state: 'missing', detail: 'Enter the detail or confirm what you found.' };
-    const issue = formatIssue(question, value, values);
-    if (issue) return { ...item, state: 'review', detail: issue };
-    if (question.id === 'links' && value === 'na' && /(?:https?:\/\/|\bwww\.)/i.test(values.sample || '')) {
-      return { ...item, state: 'review', detail: 'The pasted text appears to include a link. Review its destination and update this answer.' };
-    }
-    if (question.expected && !question.expected.includes(value)) {
-      return { ...item, state: 'review', detail: nextFor(question, value) };
-    }
-    return { ...item, state: 'pass', detail: question.options?.[value] || (question.type === 'tel' || question.type === 'url' ? 'Format checked.' : 'Provided.') };
+    if (!value) return question.optional ? [] : [item('missing', question.label, 'Provide the submitted or observed detail.')];
+    if (question.type === 'url' && !validUrl(value)) return [item('review', question.label, 'Enter the full public URL, starting with https:// or http://.')];
+    if (question.type === 'tel' && !parsePhone(value, question.id === 'from' && ['other', 'unknown'].includes(values.route)).valid) return [item('missing', question.label, question.id === 'from' && ['other', 'unknown'].includes(values.route) ? 'Enter the actual short code or include the international country code after +.' : 'Enter a valid US/Canadian number or include the international country code after +.')];
+    return [];
   });
-  if (questions.some(question => question.messageReview)) findings.push(...messageFindings(values));
-  if (id === 'a2p' && mode === 'live') findings.push(...a2pErrorFinding(values));
-  return findings;
+}
+
+function reasonFindings(id, reason) {
+  if (!reason) return [];
+  const map = id === 'a2p' ? a2pCodes : tollCodes;
+  const codes = errorCodes(reason);
+  const findings = codes.map(code => {
+    const known = map[code] || sharedCodes[code];
+    if (known) return item('reported', code + ' · ' + known[0], known[1]);
+    if (id === 'a2p' && /^(3095[0-9]|3096[0-4])$/.test(code)) {
+      return item('reported', code + ' · Check resubmission eligibility', 'Read the required fixes and current forbidden or high-risk category guidance. Do not resubmit the same campaign if the stated restriction makes it ineligible.');
+    }
+    return item('missing', 'Unmapped reviewer code ' + code, 'Read the full reviewer note and look up the exact code in the official guide or request clarification from HighLevel Support.');
+  });
+  if (codes.some(code => map[code] || sharedCodes[code])) return findings;
+  const themes = textReasons.filter(([pattern]) => pattern.test(reason.toLowerCase()));
+  return [...findings, ...themes.map(([, [title, detail]]) => item('review', 'Possible theme · ' + title, detail)),
+    ...(!codes.length && !themes.length ? [item('missing', 'Reviewer reason is unclear', 'Get the original rejection and required fixes from HighLevel. The gaps below can help prepare a follow-up.')]: [])];
+}
+
+export function rejectionReview(id, values) {
+  const fields = audits[id].groups.flatMap((_, index) => auditFields(id, index, values));
+  const findings = [...reasonFindings(id, values.reason?.trim()), ...checkFields(fields, values)];
+  const status = (key, label, problem, verify) => {
+    if (values[key] === 'no') findings.push(item('review', label, problem));
+    if (values[key] === 'unknown') findings.push(item('missing', label, verify));
+  };
+  status('webPublic', 'Submitted website access', 'An inaccessible website can prevent the reviewer from verifying the business. Supply the correct public site.', 'Open the exact submitted site without logging in.');
+  status('brandMatches', 'Business identity differs across materials', 'Align the website, application, and opt-in with the legal name or documented DBA.', 'Compare the legal or documented DBA names across the submission.');
+  status('proofPublic', 'Opt-in evidence access', 'Replace the submitted link with a reviewer-accessible form or hosted proof.', 'Open the consent evidence without logging in.');
+  status('policyPublic', 'Policy and terms access', 'Fix inaccessible policy and terms pages and use direct links.', 'Open both policy links in a private window.');
+  status('checkbox', 'SMS consent choice', 'A required, bundled, or prechecked option can cause a rejection. Give users a separate, optional, unchecked SMS choice.', 'Test whether a user can decline SMS and still complete the main form.');
+  if (id === 'toll-free' && values.number && parsePhone(values.number).valid && !parsePhone(values.number).toll) {
+    findings.push(item('review', 'Sender is outside supported toll-free prefixes', 'Use the exact US or Canadian toll-free number on the rejected verification.'));
+  }
+  if (values.consent && !/\b(sms|text(?:s| messages?| messaging)?)\b/i.test(values.consent)) {
+    findings.push(item('review', 'Consent text does not clearly mention SMS', 'Check whether the actual disclosure explicitly asks for consent to receive SMS or text messages.'));
+  }
+  const senderName = values.dba?.trim() || values.brand;
+  if (values.sample && senderName && !containsPhrase(values.sample, senderName)) {
+    findings.push(item('review', 'Submitted sender name was not found in the examples', 'Compare the examples with the legal or public name customers actually recognize.'));
+  }
+  if (id === 'a2p' && values.sample && values.sample.split(/\r?\n/).filter(line => line.trim()).length < 2) {
+    findings.push(item('missing', 'Only one sample line was provided', 'Add the second submitted example on a separate line so both samples can be reviewed.'));
+  }
+  if (values.sample && !optOut.test(values.sample)) {
+    findings.push(item('review', 'No familiar opt-out wording in the examples', 'Check the carrier requirements for the use case and include clear opt-out instructions in the applicable sample.'));
+  }
+  if (values.sample && /(?:http:\/\/|\b(?:bit\.ly|tinyurl\.com|t\.co)\/)/i.test(values.sample)) {
+    findings.push(item('review', 'Sample link may need correction', 'Use the intended branded HTTPS destination and check the reviewer’s link guidance.'));
+  }
+  const reported = findings.filter(entry => entry.state === 'reported').length;
+  return {
+    findings,
+    title: reported ? 'Reviewer reason identified' : findings.some(entry => entry.state === 'review') ? 'Possible reasons for rejection' : findings.length ? 'More evidence needed' : 'No additional gap found in the supplied details',
+    next: id === 'a2p' ? 'Compare the findings with View required fixes. Correct all applicable issues and check which campaign fields can be edited before resubmitting.' : 'Compare the findings with the verification rejection. Correct the affected evidence and check whether HighLevel offers resubmission or a support appeal.',
+  };
+}
+
+export const escalationNeeds = [
+  'HighLevel sub-account or location ID and the name of the workflow or conversation',
+  'Exact sending number, sender type, and destination numbers with line types when known',
+  'At least three recent distinct contact examples from the past seven days when available, with conversation links or failed message IDs',
+  'Exact 30007 error, delivery status, and timestamps with time zones for each example',
+  'Actual messages as sent, sender identity, links and any opt-out footer',
+  'A2P campaign or toll-free verification reference, exact sender status, and evidence of recipient consent',
+  'Affected scope, when the problem started, and what you already checked',
+];
+
+export function deliveryReview(stage, values) {
+  const fields = auditFields('filtering', stage - 1, values);
+  const findings = checkFields(fields, values);
+  const incomplete = findings.length > 0;
+  if (stage === 1) {
+    const codes = errorCodes(values.code);
+    const from = parsePhone(values.from || '', ['other', 'unknown'].includes(values.route));
+    const to = parsePhone(values.to || '');
+    if (values.code && !codes.includes('30007')) findings.push(item('review', 'The example does not show error 30007', 'Paste the exact error or use the SMS error lookup for the displayed code.'));
+    if (from.valid && to.valid && from.canonical === to.canonical) findings.push(item('review', 'From and To are the same number', 'Confirm you copied the actual sender and destination for the failed send.'));
+    if (from.valid && (values.route === 'toll' && !from.toll || values.route === 'a2p' && (!from.nanp || from.toll))) findings.push(item('review', 'From number does not match the selected route', 'Confirm the sender number and type shown for this send.'));
+    if (values.destinationKind === 'landline') findings.push(item('note', 'Destination is listed as a landline', 'Check SMS capability and the actual line type. A landline alone does not establish why 30007 was returned.'));
+    if (values.consented === 'no') findings.push(item('review', 'Recipient did not consent to this type of SMS', 'Resolve consent before sending again.'));
+    if (values.optedOut === 'yes') findings.push(item('review', 'Recipient was opted out or on SMS DND', 'Honor the opt-out or DND. Use your approved re-opt-in process when appropriate.'));
+    if (values.message && /(?:http:\/\/|\b(?:bit\.ly|tinyurl\.com|t\.co)\/)/i.test(values.message)) findings.push(item('note', 'The example includes an insecure or public shortened link', 'Review the actual link, its destination, and HighLevel’s branded-link guidance before retrying.'));
+    const missing = findings.some(entry => entry.state === 'missing');
+    const reason = findings.some(entry => entry.state === 'review');
+    return {
+      findings, advance: !missing && !reason,
+      title: reason ? 'Review these issues first' : missing ? 'More message details needed' : 'No clear cause in the message example',
+      next: reason ? 'Correct or verify these items. If filtering persists, update this example and check again.' : missing ? 'Complete the message details to run the initial check.' : 'Cross-check the registration for the exact sending number before escalating.',
+    };
+  }
+
+  function compare(key, accepted, label, detail) {
+    const value = values[key];
+    if (value && ![accepted, 'unknown'].includes(value)) findings.push(item('review', label, detail));
+    if (value === 'unknown') findings.push(item('missing', label, 'Record that you could not verify this and ask Support to check it.'));
+  }
+  compare('registration', 'approved', 'A2P campaign status', 'Resolve the registration state in Trust Center. Verify the campaign is approved before retrying.');
+  compare('attached', 'yes', 'Exact number-to-campaign association', 'Confirm the exact number is linked and A2P Verified for this campaign.');
+  compare('tollVerification', 'approved', 'Toll-free verification', 'Resolve verification for the exact sender. Wait for Verified (Approved) before retrying.');
+  compare('providerStatus', 'yes', 'Sender approval with the routing provider', 'Verify registration and messaging eligibility with the provider.');
+  compare('matchesUse', 'yes', 'Mismatch with the approved use case', 'Align the sending audience and actual message with the approved use case.');
+  compare('matchesConsent', 'yes', 'Mismatch with the registered consent flow', 'Verify the recipient agreed through the approved flow to receive this message type.');
+  if (values.registeredBrand && values.message && !containsPhrase(values.message, values.registeredBrand)) {
+    findings.push(item('note', 'Registered sender name not found in the pasted text', 'Compare the actual delivered payload and appended wording with the public sender identity on the registration.'));
+  }
+  const reason = findings.some(entry => entry.state === 'review');
+  return {
+    findings, escalate: !incomplete && !reason,
+    title: reason ? 'Registration or consent needs attention' : incomplete ? 'Complete the registration comparison' : 'Escalate if filtering persists',
+    next: reason ? 'Address or verify these mismatches before retrying. A mismatch is a lead, not proof of the carrier’s decision.' : incomplete ? 'Fill in the remaining campaign details. Select Unavailable or Not sure where the form offers it.' : 'The supplied evidence does not establish the filtering cause. Send the following items to HighLevel Support through your authorized channel.',
+  };
 }

@@ -87,3 +87,8 @@ dd{margin:0;font-weight:690;text-align:right}
 [data-state=pass] .finding-state{background:#e5f5ed;color:#17543f}
 .audit-results:focus-within .decision{scroll-margin-top:1rem}
 @media(max-width:1050px){.audit-grid{grid-template-columns:1fr}}
+.audit-back{justify-self:start}
+.error-item .note{margin:.35rem 0}
+[data-escalation] ul{margin:.55rem 0 0;padding-inline-start:1.3rem}
+[data-escalation] li+li{margin-top:.2rem}
+[data-state=reported] .finding-state{background:#e4ecff;color:#233d85}

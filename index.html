@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="HighLevel SMS toolkit for segment estimates, sender registration checks, and delivery troubleshooting.">
 <title>Messaging Desk · HighLevel SMS toolkit</title>
-<link rel="stylesheet" href="./styles.css?v=2">
-<script src="./app.js?v=2" type="module"></script>
+<link rel="stylesheet" href="./styles.css?v=3">
+<script src="./app.js?v=3" type="module"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to tools</a>
@@ -16,10 +16,11 @@
   <nav aria-label="Tools">
     <span class="nav-label">WORKSPACE</span>
     <a href="#segments" aria-current="page"><span aria-hidden="true">▥</span> Segment calculator</a>
-    <a href="#a2p"><span aria-hidden="true">◎</span> A2P 10DLC review</a>
-    <a href="#toll-free"><span aria-hidden="true">◉</span> Toll-free review</a>
+    <a href="#a2p"><span aria-hidden="true">◎</span> A2P rejection review</a>
+    <a href="#toll-free"><span aria-hidden="true">◉</span> Toll-free rejection review</a>
     <a href="#filtering"><span aria-hidden="true">◇</span> 30007 review</a>
     <a href="#errors"><span aria-hidden="true">⊞</span> Error lookup</a>
+    <a href="#feedback"><span aria-hidden="true">○</span> Feedback</a>
   </nav>
   <a class="help" href="https://help.gohighlevel.com/support/solutions/articles/155000005526" target="_blank" rel="noopener noreferrer">HighLevel help center <span aria-hidden="true">↗</span></a>
 </aside>
@@ -60,48 +61,51 @@
     </section>
 
     <section id="a2p" class="view" aria-labelledby="a2p-title" hidden>
-      <header class="intro"><div class="hero-icon" aria-hidden="true">◎</div><h1 id="a2p-title" tabindex="-1">A2P 10DLC review</h1><p>Review a US local number before registration or check whether an existing sender is ready to use.</p></header>
+      <header class="intro"><div class="hero-icon" aria-hidden="true">◎</div><h1 id="a2p-title" tabindex="-1">A2P rejection review</h1><p>Paste the rejection and the submission details to see why the campaign may have been rejected and what to correct.</p></header>
       <div class="grid audit-grid">
         <form class="card stack audit-form" data-audit="a2p" novalidate></form>
         <section class="card results stack audit-results">
           <h2>Review result</h2>
-          <p class="note">Based on your answers and local checks. Confirm live registration and delivery details in HighLevel.</p>
-          <div class="decision" data-result role="status">Complete the questions and select Check answers.</div>
+          <p class="note">Checks the details you enter. Open submitted links yourself and use HighLevel for the official decision.</p>
+          <div class="decision" data-result role="status">Complete the details to see your review.</div>
           <ul class="audit-findings" data-findings hidden></ul>
           <button class="primary" data-copy type="button" hidden>Copy review summary</button>
           <p class="note" data-copy-status role="status" hidden></p>
           <textarea rows="8" aria-label="Review summary" data-summary readonly hidden></textarea>
-          <a class="source" href="https://help.gohighlevel.com/support/solutions/articles/155000004539-a2p-campaign-registration-step-by-step-guide-and-faqs" target="_blank" rel="noopener noreferrer">HighLevel A2P registration guide</a>
+          <a class="source" href="https://help.gohighlevel.com/support/solutions/articles/155000007572" target="_blank" rel="noopener noreferrer">HighLevel A2P rejection guide</a>
         </section>
       </div>
     </section>
 
     <section id="toll-free" class="view" aria-labelledby="toll-title" hidden>
-      <header class="intro"><div class="hero-icon" aria-hidden="true">◉</div><h1 id="toll-title" tabindex="-1">Toll-free verification review</h1><p>Review a US or Canadian toll-free submission or confirm the verification shown for the exact sending number.</p></header>
+      <header class="intro"><div class="hero-icon" aria-hidden="true">◉</div><h1 id="toll-title" tabindex="-1">Toll-free rejection review</h1><p>Compare the rejection with the submitted business, message samples, and consent evidence.</p></header>
       <div class="grid audit-grid">
         <form class="card stack audit-form" data-audit="toll-free" novalidate></form>
         <section class="card results stack audit-results">
           <h2>Review result</h2>
-          <p class="note">Based on your answers and local checks. Confirm live registration and delivery details in HighLevel.</p>
-          <div class="decision" data-result role="status">Complete the questions and select Check answers.</div>
+          <p class="note">Checks the details you enter. Open submitted links yourself and use HighLevel for the official decision.</p>
+          <div class="decision" data-result role="status">Complete the details to see your review.</div>
           <ul class="audit-findings" data-findings hidden></ul>
           <button class="primary" data-copy type="button" hidden>Copy review summary</button>
           <p class="note" data-copy-status role="status" hidden></p>
           <textarea rows="8" aria-label="Review summary" data-summary readonly hidden></textarea>
           <a class="source" href="https://help.gohighlevel.com/support/solutions/articles/48001222300-toll-free-verification-guide-for-lc-phone-us-canada" target="_blank" rel="noopener noreferrer">HighLevel toll-free verification guide</a>
+          <a class="source" href="https://help.twilio.com/articles/9321443984155-Why-Was-My-Toll-Free-Verification-Rejected-" target="_blank" rel="noopener noreferrer">Toll-free rejection code reference</a>
         </section>
       </div>
     </section>
 
     <section id="filtering" class="view" aria-labelledby="filter-title" hidden>
-      <header class="intro"><div class="hero-icon" aria-hidden="true">◇</div><h1 id="filter-title" tabindex="-1">30007 delivery review</h1><p>Record what HighLevel showed, check the actual message and consent, then decide whether to correct the issue or escalate.</p></header>
+      <header class="intro"><div class="hero-icon" aria-hidden="true">◇</div><h1 id="filter-title" tabindex="-1">30007 delivery review</h1><p>Start with a failed example. If it does not explain the problem, cross-check the registration for that sender.</p></header>
       <div class="grid audit-grid">
         <form class="card stack audit-form" data-audit="filtering" novalidate></form>
         <section class="card results stack audit-results">
           <h2>Review result</h2>
-          <p class="note">Based on your answers and local checks. Confirm live registration and delivery details in HighLevel.</p>
-          <div class="decision" data-result role="status">Complete the questions and select Check answers.</div>
+          <p class="note">Checks the details you enter. Open submitted links yourself and use HighLevel for the official decision.</p>
+          <div class="decision" data-result role="status">Complete the details to see your review.</div>
           <ul class="audit-findings" data-findings hidden></ul>
+          <button class="primary" data-next type="button" hidden>Continue to registration check</button>
+          <section data-escalation hidden></section>
           <button class="primary" data-copy type="button" hidden>Copy review summary</button>
           <p class="note" data-copy-status role="status" hidden></p>
           <textarea rows="8" aria-label="Review summary" data-summary readonly hidden></textarea>
@@ -112,7 +116,28 @@
 
     <section id="errors" class="view" aria-labelledby="errors-title" hidden>
       <header class="intro"><div class="hero-icon" aria-hidden="true">⊞</div><h1 id="errors-title" tabindex="-1">SMS error lookup</h1><p>Paste a HighLevel error or search by code or keyword to find the first check.</p></header>
-      <section class="card stack lookup"><label for="error-search">Error code or keyword<input id="error-search" type="search" autocomplete="off" placeholder="Search 30034, opt-out, landline…"></label><div id="error-results" aria-live="polite"></div><a class="source" href="https://help.gohighlevel.com/support/solutions/articles/155000005526" target="_blank" rel="noopener noreferrer">Full HighLevel error dictionary</a></section>
+      <section class="card stack lookup">
+        <label for="error-search">Paste an example error<input id="error-search" type="search" autocomplete="off" placeholder="Error 30034: Number not fully registered"></label>
+        <div class="examples" aria-label="Example errors">
+          <button type="button" data-error-example="Error 30034: Number not fully registered">Try 30034</button>
+          <button type="button" data-error-example="Error 30007: Message filtered">Try 30007</button>
+          <button type="button" data-error-example="Error 30509: Opt-in URL not accessible">Try 30509</button>
+        </div>
+        <div id="error-results" aria-live="polite"></div>
+        <a class="source" href="https://help.gohighlevel.com/support/solutions/articles/155000005526" target="_blank" rel="noopener noreferrer">Full HighLevel error dictionary</a>
+      </section>
+    </section>
+    <section id="feedback" class="view" aria-labelledby="feedback-title" hidden>
+      <header class="intro"><div class="hero-icon" aria-hidden="true">○</div><h1 id="feedback-title" tabindex="-1">Suggest an improvement</h1><p>Report a problem, suggest a feature, or flag a correction.</p></header>
+      <form id="feedback-form" class="card stack lookup" novalidate>
+        <label for="feedback-type">Feedback type<select id="feedback-type"><option value="">Choose a type</option><option value="improvement">Improvement</option><option value="correction">Correction</option><option value="missing">Missing feature</option><option value="bug">Something is broken</option></select></label>
+        <label for="feedback-summary">Summary<input id="feedback-summary" maxlength="100" placeholder="The toll-free review should ask about…"></label>
+        <label for="feedback-detail">What should change?<textarea id="feedback-detail" rows="5" maxlength="1200" placeholder="Tell us which tool you used, what you expected, and what happened."></textarea></label>
+        <p class="note">The GitHub issue is public once submitted. Leave out phone numbers, customer data, credentials, and private account details. GitHub sign-in is required to submit.</p>
+        <button type="submit" class="primary">Prepare GitHub draft</button>
+        <p id="feedback-status" class="note" role="status" hidden></p>
+        <a id="feedback-link" class="source" href="https://github.com/vishnunair128/messaging-desk/issues/new" target="_blank" rel="noopener noreferrer" hidden>Open draft on GitHub</a>
+      </form>
     </section>
   </div>
 </main>
