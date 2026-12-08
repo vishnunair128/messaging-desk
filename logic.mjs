@@ -58,17 +58,3 @@ export const tollSteps = {
   restricted: ['Verification required', 'Submit verification from Manage Numbers and wait for approval before sending.'],
   rejected: ['Review the rejection reason', 'Correct the submission and resubmit if HighLevel allows it. Contact Support for an appeal when resubmission is unavailable.'],
 };
-
-export function tollFormat(input) {
-  const text = input.trim();
-  if (!text) return '';
-  if (!/^\+?[\d\s().-]+$/.test(text)) return 'Enter a NANP number without an extension.';
-  const digits = text.replace(/\D/g, '');
-  const national = digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;
-  if ((text.startsWith('+') && digits.length !== 11) || !/^[2-9]\d{2}[2-9]\d{6}$/.test(national)) {
-    return 'Enter a 10-digit NANP number or include the +1 country code.';
-  }
-  return /^(800|833|844|855|866|877|888)/.test(national)
-    ? 'The number matches a North American toll-free prefix. Check its verification in HighLevel.'
-    : 'This prefix is outside the North American toll-free ranges. Check the number type in HighLevel.';
-}

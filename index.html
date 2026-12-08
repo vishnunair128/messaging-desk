@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="HighLevel SMS toolkit for segment estimates, sender registration checks, and delivery troubleshooting.">
 <title>Messaging Desk · HighLevel SMS toolkit</title>
-<link rel="stylesheet" href="./styles.css">
-<script src="./app.js" type="module"></script>
+<link rel="stylesheet" href="./styles.css?v=2">
+<script src="./app.js?v=2" type="module"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to tools</a>
@@ -16,9 +16,9 @@
   <nav aria-label="Tools">
     <span class="nav-label">WORKSPACE</span>
     <a href="#segments" aria-current="page"><span aria-hidden="true">▥</span> Segment calculator</a>
-    <a href="#a2p"><span aria-hidden="true">◎</span> A2P 10DLC check</a>
-    <a href="#toll-free"><span aria-hidden="true">◉</span> Toll-free check</a>
-    <a href="#filtering"><span aria-hidden="true">◇</span> 30007 triage</a>
+    <a href="#a2p"><span aria-hidden="true">◎</span> A2P 10DLC review</a>
+    <a href="#toll-free"><span aria-hidden="true">◉</span> Toll-free review</a>
+    <a href="#filtering"><span aria-hidden="true">◇</span> 30007 review</a>
     <a href="#errors"><span aria-hidden="true">⊞</span> Error lookup</a>
   </nav>
   <a class="help" href="https://help.gohighlevel.com/support/solutions/articles/155000005526" target="_blank" rel="noopener noreferrer">HighLevel help center <span aria-hidden="true">↗</span></a>
@@ -60,43 +60,58 @@
     </section>
 
     <section id="a2p" class="view" aria-labelledby="a2p-title" hidden>
-      <header class="intro"><div class="hero-icon" aria-hidden="true">◎</div><h1 id="a2p-title" tabindex="-1">A2P 10DLC check</h1><p>Use the statuses in your HighLevel sub-account to find the next step for a US local sending number.</p></header>
-      <div class="grid">
-        <section class="card stack">
-          <h2>HighLevel registration status</h2>
-          <p class="note">Find brand and campaign under <strong>Settings → Phone System → Trust Center</strong>. Find the sender’s tag under <strong>Phone Numbers</strong>.</p>
-          <label for="brand-status">Brand<select id="brand-status"><option value="">Choose status</option><option value="approved">Approved</option><option value="pending">Pending review</option><option value="rejected">Rejected</option><option value="missing">No registration</option></select></label>
-          <label for="campaign-status">Campaign<select id="campaign-status"><option value="">Choose status</option><option value="approved">Approved</option><option value="pending">Pending review</option><option value="rejected">Rejected</option><option value="suspended">Suspended</option><option value="missing">No campaign</option></select></label>
-          <label for="number-status">Sending number<select id="number-status"><option value="">Choose status</option><option value="verified">A2P Verified</option><option value="progress">A2P In Progress</option><option value="rejected">A2P Rejected</option><option value="untagged">No A2P tag</option></select></label>
+      <header class="intro"><div class="hero-icon" aria-hidden="true">◎</div><h1 id="a2p-title" tabindex="-1">A2P 10DLC review</h1><p>Review a US local number before registration or check whether an existing sender is ready to use.</p></header>
+      <div class="grid audit-grid">
+        <form class="card stack audit-form" data-audit="a2p" novalidate></form>
+        <section class="card results stack audit-results">
+          <h2>Review result</h2>
+          <p class="note">Based on your answers and local checks. Confirm live registration and delivery details in HighLevel.</p>
+          <div class="decision" data-result role="status">Complete the questions and select Check answers.</div>
+          <ul class="audit-findings" data-findings hidden></ul>
+          <button class="primary" data-copy type="button" hidden>Copy review summary</button>
+          <p class="note" data-copy-status role="status" hidden></p>
+          <textarea rows="8" aria-label="Review summary" data-summary readonly hidden></textarea>
+          <a class="source" href="https://help.gohighlevel.com/support/solutions/articles/155000004539-a2p-campaign-registration-step-by-step-guide-and-faqs" target="_blank" rel="noopener noreferrer">HighLevel A2P registration guide</a>
         </section>
-        <section class="card results stack"><h2>Next step</h2><div class="decision" id="a2p-result" role="status"></div><a class="source" href="https://help.gohighlevel.com/support/solutions/articles/155000008316-how-to-link-a-phone-number-to-an-approved-a2p-campaign" target="_blank" rel="noopener noreferrer">HighLevel campaign linking guide</a><a class="source" href="https://help.gohighlevel.com/support/solutions/articles/155000004539-a2p-campaign-registration-step-by-step-guide-and-faqs" target="_blank" rel="noopener noreferrer">HighLevel campaign registration guide</a></section>
       </div>
     </section>
 
     <section id="toll-free" class="view" aria-labelledby="toll-title" hidden>
-      <header class="intro"><div class="hero-icon" aria-hidden="true">◉</div><h1 id="toll-title" tabindex="-1">Toll-free verification check</h1><p>Check a North American toll-free number’s format and interpret its HighLevel verification status.</p></header>
-      <div class="grid">
-        <section class="card stack"><h2>Sender information</h2><label for="toll-number">Phone number <span class="muted">(optional)</span><input id="toll-number" type="tel" autocomplete="off" placeholder="+1 (800) 555-0100" aria-describedby="toll-format"></label><p id="toll-format" class="note"></p><p class="note">Find the verification label under the number in <strong>Settings → Phone System → Manage Numbers</strong>.</p><label for="toll-status">Verification shown in HighLevel<select id="toll-status"><option value="">Choose status</option><option value="approved">Verified (Approved)</option><option value="pending">Pending Verification</option><option value="restricted">Restricted (Unverified)</option><option value="rejected">Rejected</option></select></label></section>
-        <section class="card results stack"><h2>Next step</h2><div class="decision" id="toll-result" role="status"></div><a class="source" href="https://help.gohighlevel.com/support/solutions/articles/48001222300-toll-free-verification-guide-for-lc-phone-us-canada" target="_blank" rel="noopener noreferrer">HighLevel toll-free verification guide</a></section>
+      <header class="intro"><div class="hero-icon" aria-hidden="true">◉</div><h1 id="toll-title" tabindex="-1">Toll-free verification review</h1><p>Review a US or Canadian toll-free submission or confirm the verification shown for the exact sending number.</p></header>
+      <div class="grid audit-grid">
+        <form class="card stack audit-form" data-audit="toll-free" novalidate></form>
+        <section class="card results stack audit-results">
+          <h2>Review result</h2>
+          <p class="note">Based on your answers and local checks. Confirm live registration and delivery details in HighLevel.</p>
+          <div class="decision" data-result role="status">Complete the questions and select Check answers.</div>
+          <ul class="audit-findings" data-findings hidden></ul>
+          <button class="primary" data-copy type="button" hidden>Copy review summary</button>
+          <p class="note" data-copy-status role="status" hidden></p>
+          <textarea rows="8" aria-label="Review summary" data-summary readonly hidden></textarea>
+          <a class="source" href="https://help.gohighlevel.com/support/solutions/articles/48001222300-toll-free-verification-guide-for-lc-phone-us-canada" target="_blank" rel="noopener noreferrer">HighLevel toll-free verification guide</a>
+        </section>
       </div>
     </section>
 
     <section id="filtering" class="view" aria-labelledby="filter-title" hidden>
-      <header class="intro"><div class="hero-icon" aria-hidden="true">◇</div><h1 id="filter-title" tabindex="-1">30007 delivery triage</h1><p>HighLevel or the carrier filtered the message. Review the sender, consent, and actual delivered payload before escalating.</p></header>
-      <div class="grid">
-        <section class="card stack"><h2>Investigation checklist</h2>
-          <label class="check"><input type="checkbox" name="triage"><span><strong>Confirm the error and scope</strong><small>Check the failed message in HighLevel. Note when it happened and whether one recipient, one carrier, or multiple routes are affected.</small></span></label>
-          <label class="check"><input type="checkbox" name="triage"><span><strong>Verify the sending number</strong><small>Check the exact sender’s A2P or toll-free status in the correct sub-account.</small></span></label>
-          <label class="check"><input type="checkbox" name="triage"><span><strong>Verify consent and opt-out status</strong><small>Confirm the recipient opted in to this use case and has not opted out. Check the contact’s SMS DND status.</small></span></label>
-          <label class="check"><input type="checkbox" name="triage"><span><strong>Review the final message</strong><small>Compare sender identification, URLs, content, and opt-out language with the registered use case and HighLevel’s messaging policy.</small></span></label>
-          <label class="check"><input type="checkbox" name="triage"><span><strong>Gather recent failed examples</strong><small>Collect message IDs where available, timestamps with time zones, and the affected scope for HighLevel Support.</small></span></label>
+      <header class="intro"><div class="hero-icon" aria-hidden="true">◇</div><h1 id="filter-title" tabindex="-1">30007 delivery review</h1><p>Record what HighLevel showed, check the actual message and consent, then decide whether to correct the issue or escalate.</p></header>
+      <div class="grid audit-grid">
+        <form class="card stack audit-form" data-audit="filtering" novalidate></form>
+        <section class="card results stack audit-results">
+          <h2>Review result</h2>
+          <p class="note">Based on your answers and local checks. Confirm live registration and delivery details in HighLevel.</p>
+          <div class="decision" data-result role="status">Complete the questions and select Check answers.</div>
+          <ul class="audit-findings" data-findings hidden></ul>
+          <button class="primary" data-copy type="button" hidden>Copy review summary</button>
+          <p class="note" data-copy-status role="status" hidden></p>
+          <textarea rows="8" aria-label="Review summary" data-summary readonly hidden></textarea>
+          <a class="source" href="https://help.gohighlevel.com/support/solutions/articles/48001237726" target="_blank" rel="noopener noreferrer">HighLevel guide to error 30007</a>
         </section>
-        <section class="card results stack"><h2>Support handoff</h2><div class="decision" id="triage-result" role="status"></div><p class="note">Use the template in an authorized support channel. Add account and message details there.</p><button type="button" id="copy" class="primary">Copy support template</button><p id="copy-status" role="status" class="note"></p><textarea id="template-fallback" rows="8" aria-label="Support template" readonly hidden></textarea><a class="source" href="https://help.gohighlevel.com/support/solutions/articles/155000005526#30007" target="_blank" rel="noopener noreferrer">HighLevel error dictionary</a></section>
       </div>
     </section>
 
     <section id="errors" class="view" aria-labelledby="errors-title" hidden>
-      <header class="intro"><div class="hero-icon" aria-hidden="true">⊞</div><h1 id="errors-title" tabindex="-1">SMS error lookup</h1><p>Find the first check for common HighLevel delivery errors.</p></header>
+      <header class="intro"><div class="hero-icon" aria-hidden="true">⊞</div><h1 id="errors-title" tabindex="-1">SMS error lookup</h1><p>Paste a HighLevel error or search by code or keyword to find the first check.</p></header>
       <section class="card stack lookup"><label for="error-search">Error code or keyword<input id="error-search" type="search" autocomplete="off" placeholder="Search 30034, opt-out, landline…"></label><div id="error-results" aria-live="polite"></div><a class="source" href="https://help.gohighlevel.com/support/solutions/articles/155000005526" target="_blank" rel="noopener noreferrer">Full HighLevel error dictionary</a></section>
     </section>
   </div>
