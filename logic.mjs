@@ -3,8 +3,14 @@ const gsmExtended = new Set([..."\f^{}\\[~]|€"]);
 
 export function estimateSms(message, tollFree = false) {
   const characters = [...message];
-  const unicode = [...new Set(characters.filter(character => !gsmBasic.has(character) && !gsmExtended.has(character)))];
-  const isUnicode = unicode.length > 0;
+  const extended = new Map();
+  const unsupported = new Map();
+  for (const character of characters) {
+    if (gsmBasic.has(character)) continue;
+    const group = gsmExtended.has(character) ? extended : unsupported;
+    group.set(character, (group.get(character) || 0) + 1);
+  }
+  const isUnicode = unsupported.size > 0;
   const single = isUnicode ? 70 : 160;
   const multipart = isUnicode ? (tollFree ? 66 : 67) : (tollFree ? 152 : 153);
   const sizes = characters.map(character => isUnicode ? character.length : (gsmExtended.has(character) ? 2 : 1));
@@ -20,5 +26,6 @@ export function estimateSms(message, tollFree = false) {
       used += size;
     }
   }
-  return { characters: characters.length, unicode, single, multipart, units, segments, isUnicode };
+  const encodingDetails = [...(isUnicode ? unsupported : extended)];
+  return { characters: characters.length, encodingDetails, single, multipart, units, segments, isUnicode };
 }

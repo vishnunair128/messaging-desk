@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="HighLevel SMS toolkit for segment estimates, sender registration checks, and delivery troubleshooting.">
 <title>Messaging Desk · HighLevel SMS toolkit</title>
-<link rel="stylesheet" href="./styles.css?v=3">
-<script src="./app.js?v=3" type="module"></script>
+<link rel="stylesheet" href="./styles.css?v=4">
+<script src="./app.js?v=4" type="module"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to tools</a>
@@ -53,11 +53,21 @@
             <div><dt>Single / multipart capacity</dt><dd id="capacity">160 / 153</dd></div>
             <div><dt>Total segments</dt><dd id="total">0</dd></div>
           </dl>
-          <p id="unicode" class="note" hidden></p>
+          <section class="encoding-reason" aria-labelledby="encoding-reason-title">
+            <h3 id="encoding-reason-title">Why this encoding?</h3>
+            <div aria-live="polite">
+              <p id="encoding-reason" class="note">Enter a message to identify its SMS encoding.</p>
+              <div id="encoding-details" hidden>
+                <p id="encoding-character-label" class="encoding-character-label"></p>
+                <ul id="encoding-characters" class="encoding-characters" aria-labelledby="encoding-character-label"></ul>
+                <p id="encoding-more" class="note" hidden></p>
+              </div>
+            </div>
+          </section>
           <a class="source" href="https://www.twilio.com/docs/glossary/what-sms-character-limit" target="_blank" rel="noopener noreferrer">SMS encoding reference</a>
         </section>
       </div>
-      <section class="card compact"><h2>Try an example</h2><div class="examples"><button type="button" data-example="basic">Plain text</button><button type="button" data-example="unicode">Curly quotes and emoji</button><button type="button" data-example="long">Multipart SMS</button></div></section>
+      <section class="card compact"><h2>Try an example</h2><div class="examples"><button type="button" data-example="basic">Plain text</button><button type="button" data-example="extended">GSM-7 symbols</button><button type="button" data-example="unicode">Curly quotes and emoji</button><button type="button" data-example="long">Multipart SMS</button></div></section>
     </section>
 
     <section id="a2p" class="view" aria-labelledby="a2p-title" hidden>

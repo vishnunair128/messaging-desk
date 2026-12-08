@@ -1,4 +1,4 @@
-import { estimateSms } from './logic.mjs';
+import { estimateSms } from './logic.mjs?v=4';
 import { auditFields, audits, deliveryReview, escalationNeeds, rejectionReview } from './audit.mjs?v=3';
 import { feedbackDraft, lookupErrors } from './desk.mjs?v=3';
 
@@ -23,13 +23,56 @@ function showView(focus = false) {
 }
 
 const specialCharacters = new Map([
-  ['\u00a0', 'Non-breaking space'], ['\u200b', 'Zero-width space'], ['\u200d', 'Zero-width joiner'],
-  ['\ufeff', 'Zero-width no-break space'], ['\t', 'Tab'], ['\ufe0f', 'Emoji variation selector'],
+  ['\u00a0', 'Non-breaking space'],
+  ['\u202f', 'Narrow non-breaking space'],
+  ['\u200b', 'Zero-width space'],
+  ['\u200c', 'Zero-width non-joiner'],
+  ['\u200d', 'Zero-width joiner'],
+  ['\ufeff', 'Zero-width no-break space'],
+  ['\t', 'Tab'],
+  ['\f', 'Form feed'],
+  ['\ufe0e', 'Text presentation selector'],
+  ['\ufe0f', 'Emoji variation selector'],
+  ['\u2028', 'Line separator'],
+  ['\u2029', 'Paragraph separator'],
+  ['‘', 'Left curly apostrophe'],
+  ['’', 'Right curly apostrophe'],
+  ['“', 'Left curly quotation mark'],
+  ['”', 'Right curly quotation mark'],
+  ['–', 'En dash'],
+  ['—', 'Em dash'],
 ]);
 
 function describeCharacter(character) {
   const code = 'U+' + character.codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
-  return (specialCharacters.get(character) || '“' + character + '”') + ' (' + code + ')';
+  const name = specialCharacters.get(character);
+  const invisible = /[\p{Cc}\p{Cf}\p{M}\p{Z}]/u.test(character);
+  return (name || (invisible ? 'Invisible or combining character' : '“' + character + '”')) + ' (' + code + ')';
+}
+
+function updateEncodingReason(result) {
+  let reason = 'Enter a message to identify its SMS encoding.';
+  if (result.isUnicode) {
+    reason = 'At least one character is outside GSM-7, so the entire SMS uses Unicode. A character such as 😀 uses two UTF-16 code units.';
+  } else if (result.encodingDetails.length) {
+    reason = 'All characters fit GSM-7. The characters below are in its extension table and use two GSM-7 units each.';
+  } else if (result.characters) {
+    reason = 'Every character is in the standard GSM-7 alphabet and uses one GSM-7 unit.';
+  }
+  write('encoding-reason', reason);
+  const details = byId('encoding-details');
+  const list = byId('encoding-characters');
+  details.hidden = !result.encodingDetails.length;
+  write('encoding-character-label', result.isUnicode ? 'Characters that trigger Unicode' : 'Two-unit GSM-7 characters');
+  list.replaceChildren(...result.encodingDetails.slice(0, 8).map(([character, count]) => {
+    const suffix = count > 1 ? ' × ' + numberFormat.format(count) : '';
+    return element('li', describeCharacter(character) + suffix);
+  }));
+  const remaining = result.encodingDetails.length - 8;
+  byId('encoding-more').hidden = remaining <= 0;
+  if (remaining > 0) {
+    write('encoding-more', numberFormat.format(remaining) + ' more distinct ' + (remaining === 1 ? 'character' : 'characters') + '.');
+  }
 }
 
 function updateSegments() {
@@ -45,13 +88,7 @@ function updateSegments() {
   write('capacity', result.single + ' / ' + result.multipart);
   write('total', valid ? numberFormat.format(result.segments * count) : 'Enter a valid recipient count');
   recipients.setAttribute('aria-invalid', String(!valid));
-  const unicode = byId('unicode');
-  unicode.hidden = !result.isUnicode;
-  if (result.isUnicode) {
-    const listed = result.unicode.slice(0, 8).map(describeCharacter).join(', ');
-    const more = result.unicode.length - 8;
-    unicode.textContent = 'Characters that switch this message to Unicode include ' + listed + (more > 0 ? ' and ' + more + ' more.' : '.');
-  }
+  updateEncodingReason(result);
 }
 
 function renderDecision(result, [title, body, tone = 'hold']) {
@@ -90,6 +127,7 @@ function updateErrors() {
 }
 
 const examples = {
+  extended: 'Maple Dental: The deposit is €25. Reference [A123].',
   basic: 'Hi Sam, this is Maple Dental. Your appointment is Tuesday at 10 AM. Reply STOP to opt out.',
   unicode: 'Hi Sam, your “Spring Checkup” is booked! 😊 Reply STOP to opt out.',
   long: 'Hi Sam, this is Maple Dental. Your appointment is Tuesday at 10 AM. Please bring your insurance card and arrive 15 minutes early to complete your forms. Call our office if you need to reschedule. Reply STOP to opt out.',
